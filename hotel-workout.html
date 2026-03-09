@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Hotel Workout" />
+  <meta name="theme-color" content="#1E3A5F" />
+  <title>Hotel Workout</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; overscroll-behavior: none; background: #f9fafb; }
+    #root { height: 100%; }
+    .safe-top    { padding-top: env(safe-area-inset-top); }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+    input:focus { outline: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const workoutData = {
+      warmup: [
+        { id:"w1", name:"Jumping Jacks",         duration:"30 sec",          muscles:"Full body warm-up",     cue:"Keep a steady rhythm. Land softly.", emoji:"🌟" },
+        { id:"w2", name:"Arm Circles",            duration:"20 sec each way", muscles:"Shoulders, upper back", cue:"Big circles forward then backward.", emoji:"🔄" },
+        { id:"w3", name:"Leg Swings",             duration:"10 each leg",     muscles:"Hips, hamstrings",      cue:"Hold a wall for balance. Front to back.", emoji:"🦵" },
+      ],
+      main: [
+        { id:"m1", name:"Push-Ups",           reps:"8–10",       sets:3, rest:45, muscles:"Chest · Shoulders · Triceps",
+          cue:"Body in a straight line. Lower your chest slowly. Elbows ~45° from torso.",
+          alt:{ name:"Knee Push-Ups",           tip:"Drop to knees — same upper-body form." },
+          gym:{ name:"Dumbbell Floor Press",    tip:"Lie on floor, press dumbbells up from chest.", gear:"Dumbbells" }, emoji:"💪" },
+        { id:"m2", name:"Bodyweight Squats",  reps:"12–15",      sets:3, rest:45, muscles:"Quads · Glutes · Hamstrings",
+          cue:"Feet hip-width, toes slightly out. Sit back like a chair. Knees track over toes.",
+          alt:{ name:"Chair-Assisted Squat",    tip:"Hold the back of a chair for balance." },
+          gym:{ name:"Goblet Squat",            tip:"Hold a dumbbell at chest height.", gear:"Dumbbell" }, emoji:"🏋️" },
+        { id:"m3", name:"Glute Bridges",      reps:"12–15",      sets:3, rest:45, muscles:"Glutes · Hamstrings · Core",
+          cue:"Feet flat, knees bent. Drive hips up. Squeeze glutes at top for 1 sec.",
+          alt:{ name:"Single-Leg Glute Bridge", tip:"Extend one leg straight for more challenge." },
+          gym:{ name:"Cable Pull-Through",      tip:"Hinge at hips with rope between legs.", gear:"Cable machine" }, emoji:"🍑" },
+        { id:"m4", name:"Reverse Lunges",     reps:"8 each leg", sets:3, rest:45, muscles:"Quads · Glutes · Balance",
+          cue:"Step back, lower rear knee toward floor. Keep front shin vertical. Push through front heel.",
+          alt:{ name:"Static Lunge",            tip:"Stay in place instead of stepping back." },
+          gym:{ name:"Dumbbell Reverse Lunge",  tip:"Hold a dumbbell in each hand.", gear:"Dumbbells" }, emoji:"🦶" },
+        { id:"m5", name:"Pike Push-Ups",      reps:"8–10",       sets:3, rest:45, muscles:"Shoulders · Upper Back · Triceps",
+          cue:"Form an upside-down V. Bend elbows to lower head between your hands.",
+          alt:{ name:"Wall Push-Up",            tip:"Stand facing a wall, push up against it." },
+          gym:{ name:"Dumbbell Shoulder Press", tip:"Press dumbbells from shoulder height overhead.", gear:"Dumbbells" }, emoji:"🔺" },
+        { id:"m6", name:"Plank Hold",         reps:"20–30 sec",  sets:3, rest:45, muscles:"Core · Shoulders · Glutes",
+          cue:"Forearms on floor, body straight. Squeeze abs & glutes. Don't let hips drop or rise.",
+          alt:{ name:"Knee Plank",              tip:"Drop to knees while keeping torso straight." },
+          gym:{ name:"Cable Core Press",        tip:"Stand sideways, press cable handle out from chest.", gear:"Cable machine" }, emoji:"🪵" },
+      ],
+      cooldown: [
+        { id:"c1", name:"Child's Pose",          duration:"30 sec",           muscles:"Back, hips, shoulders", cue:"Kneel, sit back on heels, reach arms forward on floor.", emoji:"🙏" },
+        { id:"c2", name:"Lying Hip Stretch",      duration:"20 sec each side", muscles:"Hips, glutes",          cue:"Lie on back, cross ankle over opposite knee, pull both legs toward chest.", emoji:"🧘" },
+        { id:"c3", name:"Standing Quad Stretch",  duration:"20 sec each leg",  muscles:"Quadriceps",            cue:"Hold foot behind you. Stand tall. Use wall for balance.", emoji:"🦴" },
+      ],
+    };
+
+    const MUSCLE_COLOR = {
+      "Chest · Shoulders · Triceps":      "#ef4444",
+      "Quads · Glutes · Hamstrings":      "#f97316",
+      "Glutes · Hamstrings · Core":       "#eab308",
+      "Quads · Glutes · Balance":         "#22c55e",
+      "Shoulders · Upper Back · Triceps": "#3b82f6",
+      "Core · Shoulders · Glutes":        "#8b5cf6",
+    };
+
+    function RestTimer({ seconds, onDone }) {
+      const [rem, setRem] = useState(seconds);
+      const ref = useRef(null);
+      useEffect(() => {
+        ref.current = setInterval(() => {
+          setRem(r => { if (r <= 1) { clearInterval(ref.current); onDone(); return 0; } return r - 1; });
+        }, 1000);
+        return () => clearInterval(ref.current);
+      }, []);
+      const pct = (rem / seconds) * 100;
+      const r = 34, circ = 2 * Math.PI * r;
+      return (
+        <div className="flex flex-col items-center gap-2 py-3">
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Rest</p>
+          <div className="relative w-20 h-20">
+            <svg className="w-full h-full -rotate-90" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r={r} fill="none" stroke="#e5e7eb" strokeWidth="8" />
+              <circle cx="40" cy="40" r={r} fill="none" stroke="#3b82f6" strokeWidth="8"
+                strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)}
+                strokeLinecap="round" style={{ transition:"stroke-dashoffset 1s linear" }} />
+            </svg>
+            <div className="absolute inset-0 flex items-center justify-center text-2xl font-black text-gray-700">{rem}</div>
+          </div>
+          <button onClick={onDone} className="text-xs text-blue-400 underline">Skip rest →</button>
+        </div>
+      );
+    }
+
+    function ExerciseCard({ ex, isActive, isDone, onComplete }) {
+      const [showAlt, setShowAlt]   = useState(false);
+      const [resting, setResting]   = useState(false);
+      const [setsDone, setSetsDone] = useState(0);
+      const mc = MUSCLE_COLOR[ex.muscles] || "#6b7280";
+      const handleSet = () => {
+        const next = setsDone + 1;
+        if (next < ex.sets) { setSetsDone(next); setResting(true); } else onComplete();
+      };
+      return (
+        <div className={`rounded-2xl border-2 transition-all duration-300 overflow-hidden ${
+          isDone ? "border-green-300 bg-green-50 opacity-60"
+          : isActive ? "border-blue-400 bg-white shadow-lg"
+          : "border-gray-200 bg-white opacity-50"}`}>
+          <div className="flex items-center gap-3 p-4">
+            <div className={`text-2xl w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isDone ? "bg-green-100" : isActive ? "bg-blue-100" : "bg-gray-100"}`}>
+              {isDone ? "✅" : ex.emoji}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-gray-800">{ex.name}</p>
+              <p className="text-xs text-gray-500">{ex.sets} sets × {ex.reps}</p>
+            </div>
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0"
+              style={{ color: mc, backgroundColor: mc + "22" }}>
+              {ex.muscles.split(" · ")[0]}
+            </span>
+          </div>
+          {isActive && !isDone && (
+            <div className="px-4 pb-4">
+              {resting ? (
+                <RestTimer seconds={ex.rest} onDone={() => setResting(false)} />
+              ) : (
+                <>
+                  <div className="bg-blue-50 rounded-xl p-3 mb-3 text-sm text-blue-900 leading-relaxed">
+                    <span className="font-semibold">Form: </span>{ex.cue}
+                  </div>
+                  <div className="flex gap-2 mb-3">
+                    {Array.from({length: ex.sets}).map((_, i) => (
+                      <div key={i} className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all ${
+                        i < setsDone ? "bg-green-400 text-white"
+                        : i===setsDone ? "bg-blue-500 text-white ring-2 ring-blue-200"
+                        : "bg-gray-200 text-gray-400"}`}>
+                        {i < setsDone ? "✓" : i+1}
+                      </div>
+                    ))}
+                    <span className="text-xs text-gray-400 self-center ml-1">Set {Math.min(setsDone+1,ex.sets)}/{ex.sets}</span>
+                  </div>
+                  <button onClick={handleSet}
+                    className="w-full py-3 rounded-xl font-black text-white text-sm active:scale-95 transition-transform"
+                    style={{ background:"linear-gradient(135deg,#3b82f6,#6366f1)" }}>
+                    ✓ Done with Set {setsDone + 1}
+                  </button>
+                  <div className="mt-3 space-y-2">
+                    {ex.alt && (
+                      <>
+                        <button onClick={() => setShowAlt(s => !s)}
+                          className="w-full flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-left">
+                          <span>🔄</span>
+                          <span className="text-xs font-semibold text-amber-700 flex-1">Too hard? → {ex.alt.name}</span>
+                          <span className="text-amber-400 text-xs">{showAlt ? "▲" : "▼"}</span>
+                        </button>
+                        {showAlt && (
+                          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
+                            <strong>{ex.alt.name}:</strong> {ex.alt.tip}
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {ex.gym && (
+                      <div className="flex items-start gap-2 p-2.5 rounded-xl bg-purple-50 border border-purple-200">
+                        <span>🏋️</span>
+                        <div className="text-xs">
+                          <span className="font-semibold text-purple-700">Gym gear? → {ex.gym.name}</span>
+                          <span className="text-purple-400 ml-1">({ex.gym.gear})</span>
+                          <p className="text-purple-600 mt-0.5">{ex.gym.tip}</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function HotelWorkout() {
+      const allExercises = [...workoutData.warmup, ...workoutData.main, ...workoutData.cooldown];
+      const allIds = allExercises.map(e => e.id);
+      const [userName, setUserName] = useState("Paul");
+      const [completed, setCompleted] = useState(new Set());
+      const [screen, setScreen]       = useState("start");
+      const [startTime, setStartTime] = useState(null);
+      const [elapsed, setElapsed]     = useState(0);
+
+      const currentIdx = allIds.findIndex(id => !completed.has(id));
+      const currentId  = currentIdx >= 0 ? allIds[currentIdx] : null;
+      const progress   = (completed.size / allIds.length) * 100;
+
+      useEffect(() => {
+        if (screen !== "workout") return;
+        const iv = setInterval(() => setElapsed(Math.floor((Date.now() - startTime) / 1000)), 1000);
+        return () => clearInterval(iv);
+      }, [screen, startTime]);
+
+      const fmt = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+
+      const handleComplete = id => {
+        const next = new Set(completed);
+        next.add(id);
+        setCompleted(next);
+        if (next.size === allIds.length) setScreen("done");
+      };
+
+      const reset = () => { setCompleted(new Set()); setScreen("start"); setStartTime(null); setElapsed(0); };
+      const displayName = userName.trim() || "Champ";
+
+      if (screen === "start") return (
+        <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-5 safe-top safe-bottom">
+          <div className="bg-white rounded-3xl shadow-xl p-7 w-full max-w-sm">
+            <div className="text-center mb-5">
+              <div className="text-5xl mb-3">🏨</div>
+              <h1 className="text-2xl font-black text-gray-800">Hotel Workout</h1>
+              <p className="text-gray-400 text-sm mt-1">Beginner · Strength · 20–30 min</p>
+            </div>
+            <div className="mb-5">
+              <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-1.5">Your name</label>
+              <input type="text" value={userName} onChange={e => setUserName(e.target.value)}
+                placeholder="Enter your name" maxLength={24}
+                className="w-full px-4 py-3 rounded-xl border-2 border-blue-200 text-gray-800 font-semibold text-base bg-blue-50 focus:border-blue-400 focus:bg-white transition-all" />
+            </div>
+            <div className="space-y-2 mb-5">
+              {[
+                { icon:"🌟", label:"Warm-Up",      sub:"3 moves · ~4 min",          bg:"bg-orange-50 border-orange-200" },
+                { icon:"💪", label:"Main Workout", sub:"6 exercises · 3 sets each", bg:"bg-blue-50 border-blue-200" },
+                { icon:"🧘", label:"Cool-Down",    sub:"3 stretches · ~5 min",       bg:"bg-green-50 border-green-200" },
+              ].map(s => (
+                <div key={s.label} className={`flex items-center gap-3 p-3 rounded-xl border ${s.bg}`}>
+                  <span className="text-xl">{s.icon}</span>
+                  <div>
+                    <p className="font-semibold text-sm text-gray-800">{s.label}</p>
+                    <p className="text-xs text-gray-500">{s.sub}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-5 text-xs text-amber-800">
+              <strong>💡 All bodyweight</strong> — no equipment needed. Each exercise has form tips, easier options &amp; gym gear alternatives.
+            </div>
+            <button onClick={() => { setScreen("workout"); setStartTime(Date.now()); }}
+              className="w-full py-4 rounded-2xl font-black text-white text-lg shadow-lg active:scale-95 transition-transform"
+              style={{ background:"linear-gradient(135deg,#3b82f6,#6366f1)" }}>
+              Let's go, {displayName}! 🚀
+            </button>
+          </div>
+        </div>
+      );
+
+      if (screen === "done") return (
+        <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50 flex items-center justify-center p-5 safe-top safe-bottom">
+          <div className="bg-white rounded-3xl shadow-xl p-8 w-full max-w-sm text-center">
+            <div className="text-6xl mb-3">🎉</div>
+            <h2 className="text-2xl font-black text-gray-800 mb-1">Workout Complete!</h2>
+            <p className="text-gray-400 mb-5">Amazing work, {displayName}!</p>
+            <div className="bg-blue-50 rounded-2xl p-4 mb-5">
+              <p className="text-3xl font-black text-blue-600">{fmt(elapsed)}</p>
+              <p className="text-sm text-gray-400">Total time</p>
+            </div>
+            <div className="grid grid-cols-3 gap-3 mb-6">
+              <div className="bg-orange-50 rounded-xl p-3"><p className="text-xl font-bold text-orange-600">3</p><p className="text-xs text-gray-400">Warm-up</p></div>
+              <div className="bg-blue-50 rounded-xl p-3"><p className="text-xl font-bold text-blue-600">18</p><p className="text-xs text-gray-400">Sets done</p></div>
+              <div className="bg-green-50 rounded-xl p-3"><p className="text-xl font-bold text-green-600">3</p><p className="text-xs text-gray-400">Stretch</p></div>
+            </div>
+            <button onClick={reset}
+              className="w-full py-3 rounded-2xl font-bold text-white active:scale-95 transition-transform"
+              style={{ background:"linear-gradient(135deg,#3b82f6,#6366f1)" }}>
+              Do It Again 🔁
+            </button>
+          </div>
+        </div>
+      );
+
+      return (
+        <div className="min-h-screen bg-gray-50 safe-bottom">
+          <div className="sticky top-0 z-10 bg-white shadow-sm safe-top">
+            <div className="px-4 py-3 max-w-lg mx-auto">
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <p className="font-black text-gray-800">Hotel Workout</p>
+                  <p className="text-xs text-gray-400">⏱ {fmt(elapsed)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold text-blue-600">{completed.size}/{allIds.length}</p>
+                  <p className="text-xs text-gray-400">exercises</p>
+                </div>
+              </div>
+              <div className="w-full bg-gray-100 rounded-full h-2">
+                <div className="h-2 rounded-full transition-all duration-500"
+                  style={{ width:`${progress}%`, background:"linear-gradient(90deg,#3b82f6,#6366f1)" }} />
+              </div>
+            </div>
+          </div>
+
+          <div className="px-4 py-4 max-w-lg mx-auto space-y-6 pb-10">
+            <section>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-orange-100 text-orange-700">Warm-Up</span>
+                <span className="text-xs text-gray-400">~4 min</span>
+              </div>
+              <div className="space-y-2">
+                {workoutData.warmup.map(ex => (
+                  <div key={ex.id} className={`flex items-start gap-3 p-3 rounded-xl border transition-all ${
+                    completed.has(ex.id) ? "bg-green-50 border-green-200 opacity-60"
+                    : currentId===ex.id ? "bg-white border-orange-300 shadow"
+                    : "bg-white border-gray-200 opacity-50"}`}>
+                    <div className="text-xl mt-0.5">{completed.has(ex.id) ? "✅" : ex.emoji}</div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm text-gray-800">{ex.name}</p>
+                      <p className="text-xs text-gray-500">{ex.duration} · {ex.muscles}</p>
+                      <p className="text-xs text-gray-400 italic mt-0.5">{ex.cue}</p>
+                    </div>
+                    {currentId===ex.id && !completed.has(ex.id) && (
+                      <button onClick={() => handleComplete(ex.id)}
+                        className="shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg text-white bg-orange-500 active:scale-95 transition-transform">
+                        Done
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-blue-100 text-blue-700">Main Workout</span>
+                <span className="text-xs text-gray-400">~20 min</span>
+              </div>
+              <div className="space-y-3">
+                {workoutData.main.map(ex => (
+                  <ExerciseCard key={ex.id} ex={ex}
+                    isActive={currentId===ex.id}
+                    isDone={completed.has(ex.id)}
+                    onComplete={() => handleComplete(ex.id)} />
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-green-100 text-green-700">Cool-Down</span>
+                <span className="text-xs text-gray-400">~5 min</span>
+              </div>
+              <div className="space-y-2">
+                {workoutData.cooldown.map(ex => (
+                  <div key={ex.id} className={`flex items-start gap-3 p-3 rounded-xl border transition-all ${
+                    completed.has(ex.id) ? "bg-green-50 border-green-200 opacity-60"
+                    : currentId===ex.id ? "bg-white border-green-400 shadow"
+                    : "bg-white border-gray-200 opacity-50"}`}>
+                    <div className="text-xl mt-0.5">{completed.has(ex.id) ? "✅" : ex.emoji}</div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm text-gray-800">{ex.name}</p>
+                      <p className="text-xs text-gray-500">{ex.duration} · {ex.muscles}</p>
+                      <p className="text-xs text-gray-400 italic mt-0.5">{ex.cue}</p>
+                    </div>
+                    {currentId===ex.id && !completed.has(ex.id) && (
+                      <button onClick={() => handleComplete(ex.id)}
+                        className="shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg text-white bg-green-500 active:scale-95 transition-transform">
+                        Done
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<HotelWorkout />);
+  </script>
+</body>
+</html>
